@@ -9,4 +9,6 @@ import java.util.List;
 public interface ParkingLotService {
     ParkingLotResponse createParkingLot(CreateParkingLotRequest request);
     List<ParkingSlotResponse>getParkingSlots(Long parkingLotid);
+    List<ParkingLotResponse>getParkingLotsByCity(String city);
+    List<ParkingLotResponse>getAllParkingLots();
 }

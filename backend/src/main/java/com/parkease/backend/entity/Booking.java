@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -26,11 +25,15 @@ public class Booking {
     @Column(nullable = false)
     private LocalDateTime startTime;
 
-    private LocalDateTime endtime;
+    private LocalDateTime endTime;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private BookingStatus status;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private Double parkingFee=0.0;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="user_id", nullable = false)
@@ -39,4 +42,7 @@ public class Booking {
     @ManyToOne(fetch=FetchType.LAZY)
     @JoinColumn(name="parking_slot_id",nullable = false)
     private ParkingSlot parkingSlot;
+
+    @OneToOne(mappedBy = "booking",cascade = CascadeType.ALL)
+    private Payment payment;
 }

@@ -55,4 +55,24 @@ public class ParkingLotServiceImpl implements ParkingLotService {
                         .build())
                 .toList();
     }
+
+    @Override
+    public List<ParkingLotResponse> getParkingLotsByCity(String city) {
+        List<ParkingLot>parkingLots=parkingLotRepository.findByCityIgnoreCase(city);
+        return parkingLots.stream().map(
+                parkingLot ->
+                        ParkingLotResponse.builder()
+                                .id(parkingLot.getId())
+                                .name(parkingLot.getName())
+                                .address(parkingLot.getAddress())
+                                .city(parkingLot.getCity())
+                                .totalSlots(parkingLot.getTotalSlots())
+                                .build()
+        ).toList() ;
+    }
+
+    @Override
+    public List<ParkingLotResponse> getAllParkingLots() {
+        return List.of();
+    }
 }

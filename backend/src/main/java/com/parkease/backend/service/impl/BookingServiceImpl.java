@@ -3,17 +3,23 @@ package com.parkease.backend.service.impl;
 import com.parkease.backend.dto.BookingResponse;
 import com.parkease.backend.dto.CreateBookingRequest;
 import com.parkease.backend.entity.*;
+import com.parkease.backend.exception.*;
 import com.parkease.backend.repository.BookingRepository;
-import com.parkease.backend.repository.ParkingLotRepository;
 import com.parkease.backend.repository.ParkingSlotRepository;
 import com.parkease.backend.repository.UserRepository;
 import com.parkease.backend.service.BookingService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -22,19 +28,69 @@ public class BookingServiceImpl implements BookingService {
     private final ParkingSlotRepository parkingSlotRepository;
     private final UserRepository userRepository;
 
-    @Override
-    @Transactional
-    public BookingResponse createBooking(CreateBookingRequest request) {
-        String email= SecurityContextHolder.getContext()
+    private BookingResponse mapToBookingResponse(Booking booking){
+        return BookingResponse.builder()
+                                .bookingId(booking.getId())
+                                .parkingLotName(booking.getParkingSlot().getParkingLot().getName())
+                                .slotNumber(booking.getParkingSlot().getSlotNumber())
+                                .vehicleNumber(booking.getVehicleNumber())
+                                .startTime(booking.getStartTime())
+                                .endTime(booking.getEndTime())
+                                .status(booking.getStatus())
+                .parkingFee(booking.getParkingFee())
+                .build();
+    }
+    private User getCurrentUser() {
+        String email = SecurityContextHolder.getContext()
                 .getAuthentication()
                 .getName();
 
-        User user=userRepository.findByEmail(email).orElseThrow(()->new RuntimeException("User not found"));
+        return userRepository.findByEmail(email).orElseThrow(()->new UserNotFoundException("User not found"));
 
-        ParkingSlot slot=parkingSlotRepository.findById(request.getParkingSlotId()).orElseThrow(()->new RuntimeException("Parking slot not found"));
+    }
+
+    private boolean isAdmin() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private void verifyBookingAccess(Booking booking) {
+
+        // Admin can manage every booking
+        if (isAdmin()) {
+            return;
+        }
+
+        // Regular user can manage only their own booking
+        User currentUser = getCurrentUser();
+
+        if (booking.getUser().getId() != currentUser.getId()) {
+            throw new AccessDeniedException(
+                    "You are not authorized to access this booking"
+            );
+        }
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse createBooking(CreateBookingRequest request) {
+        User user=getCurrentUser();
+
+        ParkingSlot slot=parkingSlotRepository.findByIdForUpdate(request.getParkingSlotId()).orElseThrow(()->new RuntimeException("Parking slot not found"));
 
         if(slot.getStatus()!= SlotStatus.AVAILABLE){
-            throw new RuntimeException("Parking slot is already occupied");
+            throw new ParkingSlotOccupiedException("Parking slot is already occupied");
+        }
+
+        try {
+            Thread.sleep(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException(e);
         }
 
         Booking booking=Booking.builder()
@@ -46,43 +102,96 @@ public class BookingServiceImpl implements BookingService {
                 .build();
         slot.setStatus(SlotStatus.OCCUPIED);
         Booking savedbooking=bookingRepository.save(booking);
-
         parkingSlotRepository.save(slot);
 
-        return BookingResponse.builder()
-                .bookingId(savedbooking.getId())
-                .parkingLotName(slot.getParkingLot().getName())
-                .slotNumber(slot.getSlotNumber())
-                .vehicleNumber(savedbooking.getVehicleNumber())
-                .startTime(savedbooking.getStartTime())
-                .status(savedbooking.getStatus())
-                .build();
+        return mapToBookingResponse(savedbooking);
     }
 
     @Override
+    @Transactional
     public BookingResponse completeBooking(Long bookingId) {
         Booking booking=bookingRepository.findById(bookingId).orElseThrow(
-                ()->new RuntimeException("booking not found")
+                ()->new BookingNotFoundException("booking not found")
         );
+        verifyBookingAccess(booking);
         if(booking.getStatus()!=BookingStatus.ACTIVE){
-            throw new RuntimeException("booking is alreday completed or cancelled");
+            throw new BookingAlreadyCompletedException("booking is alreday completed or cancelled");
         }
-        booking.setEndtime(LocalDateTime.now());
+        booking.setEndTime(LocalDateTime.now());
+        Duration duration=Duration.between(
+                booking.getStartTime(),
+                booking.getEndTime()
+        );
+        long min=duration.toMinutes();
+        long hrs=(long)Math.ceil(min/60.0);
+        double parkingFees=hrs*20.0;
+        booking.setParkingFee(parkingFees);
         booking.setStatus(BookingStatus.COMPLETED);
 
         ParkingSlot slot=booking.getParkingSlot();
         slot.setStatus(SlotStatus.AVAILABLE);
 
-        bookingRepository.save(booking);
+        Booking savedbooking=bookingRepository.save(booking);
+        return mapToBookingResponse(savedbooking);
+    }
 
-        return BookingResponse.builder()
-                .bookingId(booking.getId())
-                .parkingLotName(slot.getParkingLot().getName())
-                .slotNumber(slot.getSlotNumber())
-                .vehicleNumber(booking.getVehicleNumber())
-                .startTime(booking.getStartTime())
-                .status(booking.getStatus())
-                .build();
+    @Override
+    public BookingResponse getBookingById(Long bookingId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() ->
+                        new BookingNotFoundException("Booking not found"));
+
+        verifyBookingAccess(booking);
+
+        return mapToBookingResponse(booking);
+    }
+
+    @Override
+    public List<BookingResponse> getMyBookings() {
+       User user=getCurrentUser();
+        List<Booking>bookings=bookingRepository.findByUser(user);
+        return bookings.stream()
+                .map(this::mapToBookingResponse).toList();
+    }
+
+    @Override
+    public Page<BookingResponse> getAllBookings(Pageable pageable) {
+        Page<Booking>bookings=bookingRepository.findAll(pageable);
+        return bookings.map(this::mapToBookingResponse);
 
     }
+
+    @Override
+    public BookingResponse getBookingByIdForAdmin(Long bookingId) {
+        Booking booking=bookingRepository.findById(bookingId).orElseThrow(
+                ()->new BookingNotFoundException("Booking not found")
+        );
+        return mapToBookingResponse(booking);
+    }
+
+    @Override
+    @Transactional
+    public BookingResponse cancelBooking(Long bookingId) {
+
+        /*Booking booking=bookingRepository.findByIdAndUser(bookingId,user).orElseThrow(
+                ()->new BookingNotFoundException("Booking Not Found")
+        );*/
+        Booking booking=bookingRepository.findById(bookingId).orElseThrow(
+                ()->new BookingNotFoundException("Booking Not Found")
+        );
+        verifyBookingAccess(booking);
+
+        if(booking.getStatus()!=BookingStatus.ACTIVE){
+            throw new BookingCannotBeCancelledException("only active booking can be cancelled");
+        }
+        booking.setStatus(BookingStatus.CANCELLED);
+
+        ParkingSlot slot=booking.getParkingSlot();
+        slot.setStatus(SlotStatus.AVAILABLE);
+
+        bookingRepository.save(booking);
+        return mapToBookingResponse(booking);
+    }
 }
+
+

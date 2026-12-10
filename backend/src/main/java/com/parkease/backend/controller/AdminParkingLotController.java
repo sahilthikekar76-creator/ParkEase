@@ -24,4 +24,11 @@ public class AdminParkingLotController {
     public List<ParkingSlotResponse>getParkingSlots(@PathVariable Long parkingLotId){
         return parkingLotService.getParkingSlots(parkingLotId);
     }
+    @GetMapping
+    public List<ParkingLotResponse>getParkingLots(@RequestParam(required = false) String city){
+        if(city!=null){
+            return parkingLotService.getParkingLotsByCity(city);
+        }
+        return parkingLotService.getAllParkingLots();
+    }
 }

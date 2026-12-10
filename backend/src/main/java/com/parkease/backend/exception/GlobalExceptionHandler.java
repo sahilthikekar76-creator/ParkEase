@@ -11,25 +11,53 @@ import java.time.LocalDateTime;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    @ExceptionHandler(EmailAlreadyPresentException.class)
-    public ResponseEntity<ErrorResponse>handleEmailAlreadyPresentException(EmailAlreadyPresentException ex, HttpServletRequest request){
+    private ResponseEntity<ErrorResponse>buildErrorResponse(HttpStatus status,String message,String path){
         ErrorResponse errorResponse=ErrorResponse.builder()
                 .timestamp(LocalDateTime.now())
-                .status(HttpStatus.CONFLICT.value())
-                .error(HttpStatus.CONFLICT.getReasonPhrase())
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(message)
+                .path(path)
                 .build();
-
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
-
+        return new ResponseEntity<>(errorResponse,status);
+    }
+    @ExceptionHandler(EmailAlreadyPresentException.class)
+    public ResponseEntity<ErrorResponse>handleEmailAlreadyPresentException(EmailAlreadyPresentException ex, HttpServletRequest request){
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(),request.getRequestURI());
     }
     @ExceptionHandler(UserNotFoundException.class)
-    public ResponseEntity<String>handleUserNotFoundException(UserNotFoundException ex){
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ex.getMessage());
+    public ResponseEntity<ErrorResponse>handleUserNotFoundException(UserNotFoundException ex,HttpServletRequest request){
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(),request.getRequestURI());
     }
     @ExceptionHandler(InvalidCredentialsException.class)
-    public ResponseEntity<String>handleInvalidCredentialsException(InvalidCredentialsException ex){
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ex.getMessage());
+    public ResponseEntity<ErrorResponse>handleInvalidCredentialsException(InvalidCredentialsException ex,HttpServletRequest request){
+        return buildErrorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(),request.getRequestURI());
+
+    }
+    @ExceptionHandler(BookingNotFoundException.class)
+    public ResponseEntity<ErrorResponse>handleBookingNotFoundException(
+            BookingNotFoundException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(),request.getRequestURI());
+
+    }
+    @ExceptionHandler(BookingAlreadyCompletedException.class)
+    public ResponseEntity<ErrorResponse>handleBookingAlreadyCompletedException(
+            BookingAlreadyCompletedException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(),request.getRequestURI());
+    }
+    @ExceptionHandler(ParkingSlotOccupiedException.class)
+    public ResponseEntity<ErrorResponse>handleParkingSlotOccupiedException(
+            ParkingSlotOccupiedException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(),request.getRequestURI());
+    }
+
+    @ExceptionHandler(BookingCannotBeCancelledException.class)
+    public ResponseEntity<ErrorResponse>handleBookingCannotBeCancelledException(
+            BookingCannotBeCancelledException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
     }
 }

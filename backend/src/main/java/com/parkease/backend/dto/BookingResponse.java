@@ -22,6 +22,9 @@ public class BookingResponse {
     private String vehicleNumber;
 
     private LocalDateTime startTime;
+    private LocalDateTime endTime;
 
     private BookingStatus status;
+
+    private Double parkingFee;
 }
