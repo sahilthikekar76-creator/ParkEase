@@ -1,5 +1,6 @@
 package com.parkease.backend.entity;
 
+import com.parkease.backend.strategy.pricing.PricingType;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,6 +31,10 @@ public class ParkingSlot {
     @ManyToOne
     @JoinColumn(name="parking_lot_id")
     private ParkingLot parkingLot;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private PricingType pricingType;
 
     @OneToMany(mappedBy = "parkingSlot")
     @Builder.Default

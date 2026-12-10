@@ -1,6 +1,7 @@
 package com.parkease.backend.dto;
 
 import com.parkease.backend.entity.SlotStatus;
+import com.parkease.backend.strategy.pricing.PricingType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,4 +15,5 @@ public class ParkingSlotResponse {
     private Long id;
     private String slotNumber;
     private SlotStatus status;
+    private PricingType pricingType;
 }

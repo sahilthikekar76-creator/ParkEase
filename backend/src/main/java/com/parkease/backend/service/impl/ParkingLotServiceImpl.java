@@ -1,6 +1,7 @@
 package com.parkease.backend.service.impl;
 
 import com.parkease.backend.dto.CreateParkingLotRequest;
+import com.parkease.backend.dto.CreateParkingSlotRequest;
 import com.parkease.backend.dto.ParkingLotResponse;
 import com.parkease.backend.dto.ParkingSlotResponse;
 import com.parkease.backend.entity.ParkingLot;
@@ -19,15 +20,22 @@ public class ParkingLotServiceImpl implements ParkingLotService {
     private final ParkingLotRepository parkingLotRepository;
     @Override
     public ParkingLotResponse createParkingLot(CreateParkingLotRequest request) {
+
+        if(!request.getTotalSlots().equals(request.getSlots().size())){
+            throw new IllegalArgumentException( "Total slots must match the number of slot details provided");
+        }
+
         ParkingLot parkingLot= ParkingLot.builder()
                 .name(request.getName())
                 .address(request.getAddress())
                 .city(request.getCity())
                 .totalSlots(request.getTotalSlots())
                 .build();
-        for(int i=1;i<=request.getTotalSlots();i++){
+
+        for(CreateParkingSlotRequest slotRequest: request.getSlots()){
             ParkingSlot slot=ParkingSlot.builder()
-                    .slotNumber("A"+i)
+                    .slotNumber(slotRequest.getSlotNumber())
+                    .pricingType(slotRequest.getPricingType())
                     .status(SlotStatus.AVAILABLE)
                     .parkingLot(parkingLot)
                     .build();
@@ -52,6 +60,7 @@ public class ParkingLotServiceImpl implements ParkingLotService {
                         .id(slot.getId())
                         .slotNumber(slot.getSlotNumber())
                         .status(slot.getStatus())
+                        .pricingType(slot.getPricingType())
                         .build())
                 .toList();
     }

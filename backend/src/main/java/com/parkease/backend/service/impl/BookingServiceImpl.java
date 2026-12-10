@@ -8,6 +8,10 @@ import com.parkease.backend.repository.BookingRepository;
 import com.parkease.backend.repository.ParkingSlotRepository;
 import com.parkease.backend.repository.UserRepository;
 import com.parkease.backend.service.BookingService;
+import com.parkease.backend.service.PricingService;
+import com.parkease.backend.state.booking.BookingState;
+import com.parkease.backend.state.booking.BookingStateFactory;
+import com.parkease.backend.strategy.pricing.PricingType;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +31,7 @@ public class BookingServiceImpl implements BookingService {
     private final BookingRepository bookingRepository;
     private final ParkingSlotRepository parkingSlotRepository;
     private final UserRepository userRepository;
+    private final PricingService pricingService;
 
     private BookingResponse mapToBookingResponse(Booking booking){
         return BookingResponse.builder()
@@ -114,19 +119,18 @@ public class BookingServiceImpl implements BookingService {
                 ()->new BookingNotFoundException("booking not found")
         );
         verifyBookingAccess(booking);
-        if(booking.getStatus()!=BookingStatus.ACTIVE){
-            throw new BookingAlreadyCompletedException("booking is alreday completed or cancelled");
-        }
+
+        BookingState bookingState= BookingStateFactory.getBookingState(booking.getStatus());
+
         booking.setEndTime(LocalDateTime.now());
         Duration duration=Duration.between(
                 booking.getStartTime(),
                 booking.getEndTime()
         );
-        long min=duration.toMinutes();
-        long hrs=(long)Math.ceil(min/60.0);
-        double parkingFees=hrs*20.0;
+        PricingType type=booking.getParkingSlot().getPricingType();
+        double parkingFees=pricingService.calculateFee(duration, type);
         booking.setParkingFee(parkingFees);
-        booking.setStatus(BookingStatus.COMPLETED);
+        bookingState.complete(booking);
 
         ParkingSlot slot=booking.getParkingSlot();
         slot.setStatus(SlotStatus.AVAILABLE);
@@ -181,10 +185,8 @@ public class BookingServiceImpl implements BookingService {
         );
         verifyBookingAccess(booking);
 
-        if(booking.getStatus()!=BookingStatus.ACTIVE){
-            throw new BookingCannotBeCancelledException("only active booking can be cancelled");
-        }
-        booking.setStatus(BookingStatus.CANCELLED);
+        BookingState state = BookingStateFactory.getBookingState(booking.getStatus());
+        state.cancel(booking);
 
         ParkingSlot slot=booking.getParkingSlot();
         slot.setStatus(SlotStatus.AVAILABLE);
