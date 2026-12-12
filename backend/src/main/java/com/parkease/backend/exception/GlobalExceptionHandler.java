@@ -1,6 +1,5 @@
 package com.parkease.backend.exception;
 
-import com.parkease.backend.dto.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

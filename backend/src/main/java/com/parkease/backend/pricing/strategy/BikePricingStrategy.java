@@ -1,0 +1,20 @@
+package com.parkease.backend.pricing.strategy;
+
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+
+@Component
+public class BikePricingStrategy implements PricingStrategy{
+    private static final double hourlyRate = 10.0;
+    @Override
+    public PricingType getPricingType() {
+        return PricingType.BIKE;
+    }
+
+    @Override
+    public double calculateFee(Duration duration) {
+        long hours=(long)Math.ceil(duration.toMillis()/3600000.0);
+        return hourlyRate*hours;
+    }
+}

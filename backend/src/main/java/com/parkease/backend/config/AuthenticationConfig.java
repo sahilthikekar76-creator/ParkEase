@@ -1,6 +1,6 @@
 package com.parkease.backend.config;
 
-import com.parkease.backend.service.CustomUserDetailsService;
+import com.parkease.backend.auth.service.CustomUserDetailsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

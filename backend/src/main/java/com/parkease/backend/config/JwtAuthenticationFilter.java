@@ -1,8 +1,8 @@
 package com.parkease.backend.config;
 
-import com.parkease.backend.entity.User;
-import com.parkease.backend.service.CustomUserDetailsService;
-import com.parkease.backend.service.JwtService;
+import com.parkease.backend.user.entity.User;
+import com.parkease.backend.auth.service.CustomUserDetailsService;
+import com.parkease.backend.auth.service.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
