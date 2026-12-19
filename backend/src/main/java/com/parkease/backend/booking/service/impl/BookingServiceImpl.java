@@ -1,5 +1,13 @@
 package com.parkease.backend.booking.service.impl;
 
+import com.parkease.backend.auth.service.CurrentUserService;
+import com.parkease.backend.booking.event.BookingCancelledEvent;
+import com.parkease.backend.booking.event.BookingCompletedEvent;
+import com.parkease.backend.gate.entity.Gate;
+import com.parkease.backend.gate.enums.GateType;
+import com.parkease.backend.gate.repository.GateRepository;
+import com.parkease.backend.parkingSlot.service.impl.SlotAllocationService;
+import com.parkease.backend.parkinglot.entity.ParkingLot;
 import com.parkease.backend.user.entity.User;
 import com.parkease.backend.booking.dto.BookingResponse;
 import com.parkease.backend.booking.dto.CreateBookingRequest;
@@ -18,6 +26,7 @@ import com.parkease.backend.booking.state.BookingStateFactory;
 import com.parkease.backend.pricing.strategy.PricingType;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -28,19 +37,23 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class BookingServiceImpl implements BookingService {
     private final BookingRepository bookingRepository;
-    private final ParkingSlotRepository parkingSlotRepository;
     private final UserRepository userRepository;
     private final PricingService pricingService;
-
+    private final GateRepository gateRepository;
+    private final SlotAllocationService slotAllocationService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final CurrentUserService currentUserService;
     private BookingResponse mapToBookingResponse(Booking booking){
         return BookingResponse.builder()
                                 .bookingId(booking.getId())
-                                .parkingLotName(booking.getParkingSlot().getParkingLot().getName())
+                                .parkingLotName(booking.getParkingSlot().getFloor().getParkingLot().getName())
+                                .floorNumber(booking.getParkingSlot().getFloor().getFloorNumber())
                                 .slotNumber(booking.getParkingSlot().getSlotNumber())
                                 .vehicleNumber(booking.getVehicleNumber())
                                 .startTime(booking.getStartTime())
@@ -49,15 +62,6 @@ public class BookingServiceImpl implements BookingService {
                 .parkingFee(booking.getParkingFee())
                 .build();
     }
-    private User getCurrentUser() {
-        String email = SecurityContextHolder.getContext()
-                .getAuthentication()
-                .getName();
-
-        return userRepository.findByEmail(email).orElseThrow(()->new UserNotFoundException("User not found"));
-
-    }
-
     private boolean isAdmin() {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
@@ -75,9 +79,12 @@ public class BookingServiceImpl implements BookingService {
         }
 
         // Regular user can manage only their own booking
-        User currentUser = getCurrentUser();
+        User currentUser = currentUserService.getCurrentUser();
 
-        if (booking.getUser().getId() != currentUser.getId()) {
+        if (!Objects.equals(
+                booking.getUser().getId(),
+                currentUser.getId()
+        )) {
             throw new AccessDeniedException(
                     "You are not authorized to access this booking"
             );
@@ -87,31 +94,30 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
-        User user=getCurrentUser();
-
-        ParkingSlot slot=parkingSlotRepository.findByIdForUpdate(request.getParkingSlotId()).orElseThrow(()->new RuntimeException("Parking slot not found"));
-
-        if(slot.getStatus()!= SlotStatus.AVAILABLE){
-            throw new ParkingSlotOccupiedException("Parking slot is already occupied");
+        User user=currentUserService.getCurrentUser();
+        Gate entryGate = gateRepository.findById(request.getEntryGateId())
+                .orElseThrow(() -> new ResourceNotFoundException("Entry gate not found"));
+        if (entryGate.getGateType() != GateType.ENTRY) {
+            throw new InvalidRequestException("Invalid gate: Expected an entry gate");
         }
 
-        try {
-            Thread.sleep(5000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new RuntimeException(e);
-        }
+        ParkingLot parkingLot = entryGate.getParkingLot();
+
+        ParkingSlot selectedSlot = slotAllocationService.allocate(
+                parkingLot.getId(),
+                request.getVehicleType()
+        );
 
         Booking booking=Booking.builder()
                 .user(user)
-                .parkingSlot(slot)
+                .parkingSlot(selectedSlot)
                 .vehicleNumber(request.getVehicleNumber())
                 .startTime(LocalDateTime.now())
                 .status(BookingStatus.ACTIVE)
                 .build();
-        slot.setStatus(SlotStatus.OCCUPIED);
+
+        selectedSlot.setStatus(SlotStatus.OCCUPIED);
         Booking savedbooking=bookingRepository.save(booking);
-        parkingSlotRepository.save(slot);
 
         return mapToBookingResponse(savedbooking);
     }
@@ -120,7 +126,7 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public BookingResponse completeBooking(Long bookingId) {
         Booking booking=bookingRepository.findById(bookingId).orElseThrow(
-                ()->new BookingNotFoundException("booking not found")
+                ()->new ResourceNotFoundException("booking not found")
         );
         verifyBookingAccess(booking);
 
@@ -136,10 +142,14 @@ public class BookingServiceImpl implements BookingService {
         booking.setParkingFee(parkingFees);
         bookingState.complete(booking);
 
+
         ParkingSlot slot=booking.getParkingSlot();
         slot.setStatus(SlotStatus.AVAILABLE);
 
         Booking savedbooking=bookingRepository.save(booking);
+        eventPublisher.publishEvent(
+                new BookingCompletedEvent(booking.getId())
+        );
         return mapToBookingResponse(savedbooking);
     }
 
@@ -147,7 +157,7 @@ public class BookingServiceImpl implements BookingService {
     public BookingResponse getBookingById(Long bookingId) {
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() ->
-                        new BookingNotFoundException("Booking not found"));
+                        new ResourceNotFoundException("Booking not found"));
 
         verifyBookingAccess(booking);
 
@@ -156,7 +166,7 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public List<BookingResponse> getMyBookings() {
-       User user=getCurrentUser();
+       User user=currentUserService.getCurrentUser();
         List<Booking>bookings=bookingRepository.findByUser(user);
         return bookings.stream()
                 .map(this::mapToBookingResponse).toList();
@@ -172,7 +182,7 @@ public class BookingServiceImpl implements BookingService {
     @Override
     public BookingResponse getBookingByIdForAdmin(Long bookingId) {
         Booking booking=bookingRepository.findById(bookingId).orElseThrow(
-                ()->new BookingNotFoundException("Booking not found")
+                ()->new ResourceNotFoundException("Booking not found")
         );
         return mapToBookingResponse(booking);
     }
@@ -185,7 +195,7 @@ public class BookingServiceImpl implements BookingService {
                 ()->new BookingNotFoundException("Booking Not Found")
         );*/
         Booking booking=bookingRepository.findById(bookingId).orElseThrow(
-                ()->new BookingNotFoundException("Booking Not Found")
+                ()->new ResourceNotFoundException("Booking Not Found")
         );
         verifyBookingAccess(booking);
 
@@ -196,6 +206,9 @@ public class BookingServiceImpl implements BookingService {
         slot.setStatus(SlotStatus.AVAILABLE);
 
         bookingRepository.save(booking);
+        eventPublisher.publishEvent(
+                new BookingCancelledEvent(booking.getId())
+        );
         return mapToBookingResponse(booking);
     }
 }

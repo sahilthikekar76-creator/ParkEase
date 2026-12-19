@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ParkingSlotRepository extends JpaRepository<ParkingSlot,Long> {
@@ -16,4 +17,18 @@ public interface ParkingSlotRepository extends JpaRepository<ParkingSlot,Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM ParkingSlot s WHERE s.id = :id")
     Optional<ParkingSlot> findByIdForUpdate(@Param("id") Long id);
+
+
+    @Query("""
+    SELECT s
+    FROM ParkingSlot s
+    JOIN s.floor f
+    WHERE f.parkingLot.id = :parkingLotId
+    AND s.status = :status
+""")
+    List<ParkingSlot> findAvailableSlotsByParkingLot(
+            @Param("parkingLotId") Long parkingLotId,
+            @Param("status") SlotStatus status
+    );
+
 }

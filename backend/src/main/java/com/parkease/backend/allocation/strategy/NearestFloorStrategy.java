@@ -9,12 +9,12 @@ import java.util.List;
 public class NearestFloorStrategy implements ParkingSlotAllocationStrategy{
 
     @Override
-    public ParkingSlot allocate(List<ParkingSlot> avilableSlots, VehicleType type, Integer entranceFloor) {
-        return avilableSlots.stream()
+    public ParkingSlot allocate(List<ParkingSlot> availableSlots, VehicleType type) {
+        return availableSlots.stream()
                 .filter(slot->slot.getSlotSize().canFit(type))
                 //  Find the nearest floor
                 .min(Comparator.comparing(
-                        (ParkingSlot slot)->Math.abs(slot.getFloor().getFloorNumber()-entranceFloor))
+                        (ParkingSlot slot)->Math.abs(slot.getFloor().getFloorNumber()))
                         // Tie-breaker: lower floor first
                         .thenComparing(slot->slot.getFloor().getFloorNumber())
                         // Tie-breaker: lower slot number

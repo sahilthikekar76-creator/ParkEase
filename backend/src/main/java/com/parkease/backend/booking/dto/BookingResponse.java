@@ -1,6 +1,7 @@
 package com.parkease.backend.booking.dto;
 
 import com.parkease.backend.booking.entity.BookingStatus;
+import com.parkease.backend.floor.entity.Floor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,6 +17,8 @@ public class BookingResponse {
     private Long bookingId;
 
     private String parkingLotName;
+
+    private Integer floorNumber;
 
     private String slotNumber;
 

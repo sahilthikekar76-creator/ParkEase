@@ -33,13 +33,6 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.UNAUTHORIZED, ex.getMessage(),request.getRequestURI());
 
     }
-    @ExceptionHandler(BookingNotFoundException.class)
-    public ResponseEntity<ErrorResponse>handleBookingNotFoundException(
-            BookingNotFoundException ex,HttpServletRequest request
-    ){
-        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(),request.getRequestURI());
-
-    }
     @ExceptionHandler(BookingAlreadyCompletedException.class)
     public ResponseEntity<ErrorResponse>handleBookingAlreadyCompletedException(
             BookingAlreadyCompletedException ex,HttpServletRequest request
@@ -59,4 +52,24 @@ public class GlobalExceptionHandler {
     ){
         return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
     }
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse>handleResourceNotFoundException(
+            ResourceNotFoundException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
+    }
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ErrorResponse>handleInvalidRequestException(
+            InvalidRequestException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(SlotUnavilableException.class)
+    public ResponseEntity<ErrorResponse>handleSlotUnavilableException(
+            SlotUnavilableException ex,HttpServletRequest request
+    ){
+        return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
+    }
+
 }

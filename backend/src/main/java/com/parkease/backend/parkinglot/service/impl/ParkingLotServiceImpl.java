@@ -48,6 +48,7 @@ public class ParkingLotServiceImpl implements ParkingLotService {
             for(CreateParkingSlotRequest slotRequest: floorRequest.getSlots()){
                 ParkingSlot slot=ParkingSlot.builder()
                         .slotNumber(slotRequest.getSlotNumber())
+                        .slotSize(slotRequest.getSlotSize())
                         .pricingType(slotRequest.getPricingType())
                         .status(SlotStatus.AVAILABLE)
                         //.floor(floor) instead of creating helper methods we can do like this bidirectional mapping

@@ -1,5 +1,6 @@
 package com.parkease.backend.payment.service.impl;
 
+import com.parkease.backend.exception.ResourceNotFoundException;
 import com.parkease.backend.payment.entity.Payment;
 import com.parkease.backend.payment.entity.PaymentStatus;
 import com.parkease.backend.user.entity.User;
@@ -8,7 +9,6 @@ import com.parkease.backend.booking.entity.BookingStatus;
 import com.parkease.backend.payment.dto.CreatePaymentRequest;
 import com.parkease.backend.payment.dto.PaymentResponse;
 import com.parkease.backend.payment.dto.PaymentStatisticsResponse;
-import com.parkease.backend.exception.BookingNotFoundException;
 import com.parkease.backend.exception.UserNotFoundException;
 import com.parkease.backend.booking.repository.BookingRepository;
 import com.parkease.backend.payment.repository.PaymentRepository;
@@ -53,7 +53,7 @@ public class PaymentServiceImpl implements PaymentService {
         );
         Booking booking=bookingRepository.findByIdAndUser(request.getBookingId(), user)
                 .orElseThrow(
-                        ()->new BookingNotFoundException("Booking not found")
+                        ()->new ResourceNotFoundException("Booking not found")
                 );
         if(booking.getStatus()!= BookingStatus.COMPLETED)throw new RuntimeException("Complete booking before Payment");
 
