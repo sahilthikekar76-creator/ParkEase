@@ -6,6 +6,8 @@ import com.parkease.backend.booking.event.BookingCompletedEvent;
 import com.parkease.backend.gate.entity.Gate;
 import com.parkease.backend.gate.enums.GateType;
 import com.parkease.backend.gate.repository.GateRepository;
+import com.parkease.backend.notification.outbox.enums.OutboxEventType;
+import com.parkease.backend.notification.outbox.service.OutboxService;
 import com.parkease.backend.parkingSlot.service.impl.SlotAllocationService;
 import com.parkease.backend.parkinglot.entity.ParkingLot;
 import com.parkease.backend.user.entity.User;
@@ -47,7 +49,8 @@ public class BookingServiceImpl implements BookingService {
     private final PricingService pricingService;
     private final GateRepository gateRepository;
     private final SlotAllocationService slotAllocationService;
-    private final ApplicationEventPublisher eventPublisher;
+    //private final ApplicationEventPublisher eventPublisher;
+    private final OutboxService outboxService;
     private final CurrentUserService currentUserService;
     private BookingResponse mapToBookingResponse(Booking booking){
         return BookingResponse.builder()
@@ -147,8 +150,12 @@ public class BookingServiceImpl implements BookingService {
         slot.setStatus(SlotStatus.AVAILABLE);
 
         Booking savedbooking=bookingRepository.save(booking);
-        eventPublisher.publishEvent(
+        /*eventPublisher.publishEvent(
                 new BookingCompletedEvent(booking.getId())
+        );*/
+        outboxService.saveEvent(
+                OutboxEventType.BOOKING_COMPLETED,
+                savedbooking.getId()
         );
         return mapToBookingResponse(savedbooking);
     }
@@ -206,8 +213,12 @@ public class BookingServiceImpl implements BookingService {
         slot.setStatus(SlotStatus.AVAILABLE);
 
         bookingRepository.save(booking);
-        eventPublisher.publishEvent(
+        /*eventPublisher.publishEvent(
                 new BookingCancelledEvent(booking.getId())
+        );*/
+        outboxService.saveEvent(
+                OutboxEventType.BOOKING_CANCELLED,
+                booking.getId()
         );
         return mapToBookingResponse(booking);
     }

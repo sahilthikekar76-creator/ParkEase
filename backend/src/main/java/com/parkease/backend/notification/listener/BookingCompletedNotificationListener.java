@@ -1,4 +1,4 @@
-package com.parkease.backend.notification.listener;
+/*package com.parkease.backend.notification.listener;
 
 import com.parkease.backend.booking.event.BookingCompletedEvent;
 import com.parkease.backend.notification.entity.Notification;
@@ -16,4 +16,4 @@ public class BookingCompletedNotificationListener {
     public void handleBookingCompleted(BookingCompletedEvent event){
         notificationService.createBookingCompletedNotification(event.bookingId());
     }
-}
+}*/

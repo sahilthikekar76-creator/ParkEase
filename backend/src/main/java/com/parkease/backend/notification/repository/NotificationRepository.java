@@ -11,4 +11,5 @@ public interface NotificationRepository extends JpaRepository<Notification,Long>
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
     long countByUserIdAndIsReadFalse(Long userId);
     List<Notification> findByUserIdAndIsReadFalse(Long userId);
+    boolean existsByOutboxEventId(Long outboxEventId);
 }

@@ -49,4 +49,7 @@ public class Notification {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name ="booking_id")
     private Booking booking;
+
+    @Column(name = "outbox_event_id", unique = true)
+    private Long outboxEventId;
 }

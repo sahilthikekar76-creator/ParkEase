@@ -27,17 +27,26 @@ public class NotificationServiceImpl implements NotificationService {
     private final BookingRepository bookingRepository;
     private final CurrentUserService currentUserService;
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void createBookingCompletedNotification(Long bookingId) {
-        Booking booking=bookingRepository.findById(bookingId)
-                .orElseThrow(()->new ResourceNotFoundException("Booking not found"));
+    @Transactional
+    public void createBookingCompletedNotification(
+            Long bookingId,
+            Long outboxEventId) {
 
-        Notification notification=Notification.builder()
+        if (notificationRepository.existsByOutboxEventId(outboxEventId)) {
+            return;
+        }
+
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Booking not found"));
+
+        Notification notification = Notification.builder()
                 .title("Booking Completed")
                 .message("Your parking session has been completed successfully.")
                 .type(NotificationType.BOOKING_COMPLETED)
                 .user(booking.getUser())
                 .booking(booking)
+                .outboxEventId(outboxEventId)
                 .build();
 
         notificationRepository.save(notification);
@@ -108,8 +117,14 @@ public class NotificationServiceImpl implements NotificationService {
         );
     }
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void createBookingCancelledNotification(Long bookingId) {
+    @Transactional
+    public void createBookingCancelledNotification(
+            Long bookingId,
+            Long outboxEventId) {
+
+        if (notificationRepository.existsByOutboxEventId(outboxEventId)) {
+            return;
+        }
 
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() ->
@@ -117,10 +132,11 @@ public class NotificationServiceImpl implements NotificationService {
 
         Notification notification = Notification.builder()
                 .title("Booking Cancelled")
-                .message("Your parking booking has been cancelled successfully.")
+                .message("Your parking booking has been cancelled.")
                 .type(NotificationType.BOOKING_CANCELLED)
                 .user(booking.getUser())
                 .booking(booking)
+                .outboxEventId(outboxEventId)
                 .build();
 
         notificationRepository.save(notification);

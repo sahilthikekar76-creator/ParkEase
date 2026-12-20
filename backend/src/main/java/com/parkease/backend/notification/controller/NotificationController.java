@@ -41,4 +41,14 @@ public class NotificationController {
 
         return ResponseEntity.noContent().build();
     }
+    @PostMapping("/test-idempotency")
+    public void testIdempotency(
+            @RequestParam Long bookingId,
+            @RequestParam Long outboxEventId) {
+
+        notificationService.createBookingCancelledNotification(
+                bookingId,
+                outboxEventId
+        );
+    }
 }
