@@ -10,13 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class OutboxEventHandler {
 
-    private static final int MAX_RETRIES = 5;
-    private static final long INITIAL_DELAY_SECONDS = 5;
     private final OutboxEventRepository outboxEventRepository;
     private final NotificationService notificationService;
 
@@ -48,5 +47,40 @@ public class OutboxEventHandler {
         event.setProcessedAt(LocalDateTime.now());
         event.setLastError(null);
         event.setNextRetryAt(null);
+    }
+    @Transactional
+    public boolean processNextEvent() {
+
+        Optional<OutboxEvent> optionalEvent =
+                outboxEventRepository.findNextReadyEventForUpdate(
+                        LocalDateTime.now()
+                );
+
+        if (optionalEvent.isEmpty()) {
+            return false;
+        }
+
+        OutboxEvent event = optionalEvent.get();
+
+        switch (event.getEventType()) {
+            case BOOKING_COMPLETED ->
+                    notificationService.createBookingCompletedNotification(
+                            event.getAggregateId(),
+                            event.getId()
+                    );
+
+            case BOOKING_CANCELLED ->
+                    notificationService.createBookingCancelledNotification(
+                            event.getAggregateId(),
+                            event.getId()
+                    );
+        }
+
+        event.setStatus(OutboxStatus.PROCESSED);
+        event.setProcessedAt(LocalDateTime.now());
+        event.setLastError(null);
+        event.setNextRetryAt(null);
+
+        return true;
     }
 }

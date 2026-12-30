@@ -31,4 +31,20 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent,Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT e FROM OutboxEvent e WHERE e.id=:id")
     Optional<OutboxEvent>findByIdForUpdate(@Param("id")Long id);
+
+    @Query(value = """
+        SELECT *
+        FROM outbox_events
+        WHERE status = 'PENDING'
+        AND (
+            next_retry_at IS NULL
+            OR next_retry_at <= :currentTime
+        )
+        ORDER BY created_at ASC
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+        """, nativeQuery = true)
+    Optional<OutboxEvent> findNextReadyEventForUpdate(
+            @Param("currentTime") LocalDateTime currentTime
+    );
 }

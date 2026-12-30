@@ -8,6 +8,7 @@ public class BookingStateFactory {
             case ACTIVE -> new ActiveState();
             case COMPLETED -> new CompletedState();
             case CANCELLED -> new CancelledState();
+            case PAYMENT_PENDING -> new PaymentPendingState();
         };
     }
 }
